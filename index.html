@@ -314,7 +314,7 @@ function defaults(){
       {id:'i22',name:'ايس كابتشينو',price:60,cat:'c2'},
       {id:'i23',name:'ايس كوفي كراميل',price:60,cat:'c2'},
       {id:'i24',name:'ايس موكا',price:60,cat:'c2'},
-      {id:'i25',name:'ايس فرايه(شيكولاته.قهوة.فانيليا)',price:80,cat:'c2'},
+      {id:'i25',name:'ايس فرابيه(شيكولاته.قهوة.فانيليا)',price:80,cat:'c2'},
       {id:'i26',name:'شاي',price:10,cat:'c3',comps:[{matId:'m4',qty:5},{matId:'m5',qty:10}]},
       {id:'i27',name:'شاي نكهات',price:15,cat:'c3'},
       {id:'i28',name:'شاي مثلج',price:20,cat:'c3'},
@@ -564,6 +564,11 @@ function normalize(d){
     const tea=(db.items||[]).find(x=>x&&x.id==='i28');
     if(tea && tea.name==='شاي مفتح') tea.name='شاي مثلج';
     db.v=14;
+  }
+  if((db.v||1)<15){
+    const fr=(db.items||[]).find(x=>x&&x.id==='i25');
+    if(fr && fr.name.indexOf('ايس فرايه')===0) fr.name=fr.name.replace('ايس فرايه','ايس فرابيه');
+    db.v=15;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
