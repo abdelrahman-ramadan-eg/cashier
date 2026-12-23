@@ -282,7 +282,7 @@ function defaults(){
       {id:'c3',name:'الشاي والأعشاب'},
       {id:'c4',name:'الليمون والموخيتو'},
       {id:'c5',name:'العصائر الطازجة'},
-      {id:'c6',name:'السموزي والزيادو'},
+      {id:'c6',name:'السموزي والزبادي'},
       {id:'c7',name:'الآيس كريم'},
       {id:'c8',name:'المشروبات الغازية'},
       {id:'c9',name:'السناكس'},
@@ -358,11 +358,11 @@ function defaults(){
       {id:'i66',name:'بلح بلبن+اضافه',price:50,cat:'c5'},
       {id:'i67',name:'فراوله بلبن',price:55,cat:'c5'},
       {id:'i68',name:'افوكادو',price:95,cat:'c5'},
-      {id:'i69',name:'زيادو',price:40,cat:'c6'},
-      {id:'i70',name:'زيادي عسل',price:40,cat:'c6'},
-      {id:'i71',name:'زيادي فواكه',price:45,cat:'c6'},
-      {id:'i72',name:'زيادي ميكس فواكه',price:50,cat:'c6'},
-      {id:'i73',name:'بادو ميكس فواكه وعسل',price:70,cat:'c6'},
+      {id:'i69',name:'زبادو',price:40,cat:'c6'},
+      {id:'i70',name:'زبادي عسل',price:40,cat:'c6'},
+      {id:'i71',name:'زبادي فواكه',price:45,cat:'c6'},
+      {id:'i72',name:'زبادي ميكس فواكه',price:50,cat:'c6'},
+      {id:'i73',name:'زبادو ميكس فواكه وعسل',price:70,cat:'c6'},
       {id:'i74',name:'سموزي ليمون',price:30,cat:'c6'},
       {id:'i75',name:'سموزي ليمون نعناع',price:35,cat:'c6'},
       {id:'i76',name:'سموزي مانجا',price:40,cat:'c6'},
@@ -373,7 +373,7 @@ function defaults(){
       {id:'i81',name:'ايس 1 بولا',price:20,cat:'c7'},
       {id:'i82',name:'ايس 2 بولا',price:40,cat:'c7'},
       {id:'i83',name:'ايس 3 بولا',price:60,cat:'c7'},
-      {id:'i84',name:'امريكان افوكادور ك',price:40,cat:'c7'},
+      {id:'i84',name:'اميريكان افوكادو ك',price:40,cat:'c7'},
       {id:'i85',name:'كولا',price:30,cat:'c8',comps:[{matId:'m10',qty:1}]},
       {id:'i86',name:'في كولا',price:30,cat:'c8'},
       {id:'i87',name:'كولا ص',price:20,cat:'c8'},
@@ -410,7 +410,7 @@ function defaults(){
       {id:'i118',name:'عسل مكسرات',price:120,cat:'c10'},
       {id:'i119',name:'شاي بلبن',price:20,cat:'c3'},
       {id:'i120',name:'كرك ت',price:10,cat:'c3'},
-      {id:'i121',name:'فوري',price:30,cat:'c8'},
+      {id:'i121',name:'فيوري',price:30,cat:'c8'},
       {id:'i122',name:'طاجن موهيتو',price:80,cat:'c10'},
       {id:'i123',name:'حجر قص',price:10,cat:'c11',askQty:5,askUnit:'حجر',comps:[{matId:'m1',qty:1},{matId:'m3',qty:0.4}]},
       {id:'i124',name:'حجر سلوم',price:10,cat:'c11',askQty:5,askUnit:'حجر',comps:[{matId:'m2',qty:1},{matId:'m3',qty:0.4}]},
@@ -535,6 +535,18 @@ function normalize(d){
     }
     if(!Array.isArray(it10.comps)||!it10.comps.length) it10.comps=[{matId:'m7',qty:10},{matId:'m5',qty:10}];
     db.v=10;
+  }
+  if((db.v||1)<11){
+    const ren=[['i69','زيادو','زبادو'],['i70','زيادي عسل','زبادي عسل'],['i71','زيادي فواكه','زبادي فواكه'],
+      ['i72','زيادي ميكس فواكه','زبادي ميكس فواكه'],['i73','بادو ميكس فواكه وعسل','زبادو ميكس فواكه وعسل'],
+      ['i84','امريكان افوكادور ك','اميريكان افوكادو ك'],['i121','فوري','فيوري']];
+    ren.forEach(([id,from,to])=>{
+      const it=(db.items||[]).find(x=>x&&x.id===id);
+      if(it && it.name===from) it.name=to;
+    });
+    const c6=(db.cats||[]).find(c=>c&&c.id==='c6');
+    if(c6 && (c6.name==='السموزي والزيادو'||c6.name==='السموزي والزيادي')) c6.name='السموزي والزبادي';
+    db.v=11;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
