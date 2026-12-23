@@ -322,12 +322,12 @@ function defaults(){
       {id:'i30',name:'شاي براد',price:25,cat:'c3'},
       {id:'i31',name:'شاي حليب',price:25,cat:'c3'},
       {id:'i32',name:'اعشاب',price:15,cat:'c3'},
-      {id:'i33',name:'مكسن اعشاب',price:20,cat:'c3'},
+      {id:'i33',name:'ميكس اعشاب',price:20,cat:'c3'},
       {id:'i34',name:'اعشاب+',price:15,cat:'c3'},
       {id:'i35',name:'قرفة',price:15,cat:'c3'},
       {id:'i36',name:'قرفة بلبن',price:30,cat:'c3'},
-      {id:'i37',name:'ليمون ساكن',price:15,cat:'c3'},
-      {id:'i38',name:'عناب سكن',price:15,cat:'c3'},
+      {id:'i37',name:'ليمون ساخن',price:15,cat:'c3'},
+      {id:'i38',name:'عناب ساخن',price:15,cat:'c3'},
       {id:'i39',name:'سحلب',price:40,cat:'c3'},
       {id:'i40',name:'كاكاو',price:35,cat:'c3'},
       {id:'i41',name:'حمص الشام',price:35,cat:'c3'},
@@ -552,6 +552,13 @@ function normalize(d){
     const can=(db.items||[]).find(x=>x&&x.id==='i56');
     if(can && can.name==='كتالوب') can.name='كانتلوب';
     db.v=12;
+  }
+  if((db.v||1)<13){
+    [['i37','ليمون ساكن','ليمون ساخن'],['i38','عناب سكن','عناب ساخن'],['i33','مكسن اعشاب','ميكس اعشاب']].forEach(([id,from,to])=>{
+      const it=(db.items||[]).find(x=>x&&x.id===id);
+      if(it && it.name===from) it.name=to;
+    });
+    db.v=13;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
