@@ -317,7 +317,7 @@ function defaults(){
       {id:'i25',name:'ايس فرايه(شيكولاته.قهوة.فانيليا)',price:80,cat:'c2'},
       {id:'i26',name:'شاي',price:10,cat:'c3',comps:[{matId:'m4',qty:5},{matId:'m5',qty:10}]},
       {id:'i27',name:'شاي نكهات',price:15,cat:'c3'},
-      {id:'i28',name:'شاي مفتح',price:20,cat:'c3'},
+      {id:'i28',name:'شاي مثلج',price:20,cat:'c3'},
       {id:'i29',name:'شاي كرك',price:30,cat:'c3'},
       {id:'i30',name:'شاي براد',price:25,cat:'c3'},
       {id:'i31',name:'شاي حليب',price:25,cat:'c3'},
@@ -559,6 +559,11 @@ function normalize(d){
       if(it && it.name===from) it.name=to;
     });
     db.v=13;
+  }
+  if((db.v||1)<14){
+    const tea=(db.items||[]).find(x=>x&&x.id==='i28');
+    if(tea && tea.name==='شاي مفتح') tea.name='شاي مثلج';
+    db.v=14;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
