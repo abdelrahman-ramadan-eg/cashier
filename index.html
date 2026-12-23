@@ -418,7 +418,8 @@ function defaults(){
       {id:'i126',name:'سولفان سلوم',price:15,cat:'c11',askQty:5,askUnit:'حجر',comps:[{matId:'m2',qty:1},{matId:'m3',qty:0.4}]},
       {id:'i127',name:'حجر فواكه',price:40,cat:'c11',askQty:5,askUnit:'حجر',comps:[{matId:'m12',qty:1},{matId:'m3',qty:0.4}]},
       {id:'i128',name:'حجر فواكه ميكس',price:60,cat:'c11',askQty:5,askUnit:'حجر',comps:[{matId:'m12',qty:1},{matId:'m3',qty:0.4}]},
-      {id:'i129',name:'مياه',price:10,cat:'c8',comps:[{matId:'m9',qty:1}]}
+      {id:'i129',name:'مياه',price:10,cat:'c8',comps:[{matId:'m9',qty:1}]},
+      {id:'i130',name:'قهوة مطعم',price:20,cat:'c1',comps:[{matId:'m7',qty:10},{matId:'m5',qty:10}]}
     ],
     materials:[
       {id:'m1',name:'معسل قص',unit:'حجر',packSize:54,perCup:1,serving:'أوردر'},
@@ -524,6 +525,16 @@ function normalize(d){
       if(it && it.name===from) it.name=to;
     });
     db.v=9;
+  }
+  if((db.v||1)<10){
+    let it10=(db.items||[]).find(i=>i&&i.name==='قهوة مطعم');
+    if(!it10){
+      const c1=(db.cats||[]).find(c=>c&&c.id==='c1')||(db.cats||[])[0];
+      it10={id:'i130',name:'قهوة مطعم',price:20,cat:c1?c1.id:'c1'};
+      db.items.push(it10);
+    }
+    if(!Array.isArray(it10.comps)||!it10.comps.length) it10.comps=[{matId:'m7',qty:10},{matId:'m5',qty:10}];
+    db.v=10;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
