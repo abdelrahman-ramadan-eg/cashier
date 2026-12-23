@@ -268,7 +268,7 @@ main{padding:14px 14px 8px;max-width:560px;margin:0 auto}
   </div>
 </div>
 <script>
-const APP_VERSION='14';
+const APP_VERSION='15';
 const APP_BUILD='2026-12-23';
 /* ================= التخزين ================= */
 let KEY='cafe_app_v1';
@@ -1374,16 +1374,37 @@ function periodTotals(shifts){
   shifts.forEach(s=>{ const t=shiftTotals(s); sales+=t.sales; costs+=t.costs; net+=t.net; withdraw+=t.withdraw; waste+=t.waste; staff+=t.staff; cons+=t.cons; purch+=t.purch; count+=t.count; staffOrdCost+=t.staffOrdersCost; staffOrdCount+=t.staffOrders; if(s.closed) diff+=(s.diff||0); cash+=t.cash; card+=t.card; vodafone+=t.vodafone; instapay+=t.instapay; });
   return {sales:r2(sales),costs:r2(costs),net:r2(net),withdraw:r2(withdraw),waste:r2(waste),staff:r2(staff),cons:r2(cons),purch:r2(purch),count,diff:r2(diff),staffOrdCost:r2(staffOrdCost),staffOrdCount,cash:r2(cash),card:r2(card),vodafone:r2(vodafone),instapay:r2(instapay)};
 }
-let repRange='all'; // all | today
+let repRange='all'; // all | today | yesterday | week | month | custom
+let repFrom='', repTo='';
+function dsFrom(ts){ const d=new Date(ts); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function rangeBounds(){
+  const now=new Date();
+  const dayStart=ts=>{ const d=new Date(ts); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); };
+  const today=dayStart(Date.now());
+  const D=86400000;
+  if(repRange==='today') return {from:today,to:today+D,fromStr:dsFrom(today),toStr:dsFrom(today),label:'النهاردة '+fDate(today)};
+  if(repRange==='yesterday'){ const y=today-D; return {from:y,to:today,fromStr:dsFrom(y),toStr:dsFrom(y),label:'أمس '+fDate(y)}; }
+  if(repRange==='week'){ const since=(now.getDay()+1)%7; const st=today-since*D; return {from:st,to:today+D,fromStr:dsFrom(st),toStr:dsFrom(today),label:'الأسبوع ده · من '+fDate(st)+' لـ '+fDate(today)}; }
+  if(repRange==='month'){ const st=new Date(now.getFullYear(),now.getMonth(),1).getTime(); return {from:st,to:today+D,fromStr:dsFrom(st),toStr:dsFrom(today),label:'الشهر ده · من '+fDate(st)+' لـ '+fDate(today)}; }
+  if(repRange==='custom'){
+    const f=repFrom?new Date(repFrom+'T00:00:00').getTime():0;
+    const t=repTo?new Date(repTo+'T23:59:59').getTime():Date.now();
+    return {from:f,to:t+1,fromStr:repFrom,toStr:repTo,label:'من '+(repFrom?fDate(f):'البداية')+' لـ '+(repTo?fDate(t):'النهاردة')};
+  }
+  return {from:0,to:Infinity,fromStr:'',toStr:'',label:'كل الفترة'};
+}
 function renderReports(){
   const el=$('#view-reports');
-  const now=new Date(); const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const R=rangeBounds();
   let shifts=DB.shifts.slice();
-  if(repRange==='today') shifts=shifts.filter(s=>s.openedAt>=start);
+  if(repRange!=='all') shifts=shifts.filter(s=>s.openedAt>=R.from && s.openedAt<R.to);
   shifts.sort((a,b)=>b.openedAt-a.openedAt);
   const t=periodTotals(shifts);
-  const fromDate = repRange==='today'?todayStr():'';
-  const purchAmt=r2((DB.purchases||[]).filter(p=>!fromDate||p.date>=fromDate).reduce((a,p)=>a+Number(p.qty||0)*Number(p.unitPrice||0),0));
+  const purchAmt=r2((DB.purchases||[]).filter(p=>{
+    if(repRange==='all') return true;
+    const d=p.date||'';
+    return (!R.fromStr||d>=R.fromStr) && (!R.toStr||d<=R.toStr);
+  }).reduce((a,p)=>a+Number(p.qty||0)*Number(p.unitPrice||0),0));
   const stockVal=matStockValue();
   const ranked=DB.items.map(i=>{ const cost=itemCost(i); const margin=r2(i.price-cost); return {i,cost,margin,pct:i.price?Math.round(margin/i.price*100):0}; }).sort((a,b)=>b.margin-a.margin);
   const withC=ranked.filter(r=>(r.i.comps||[]).length);
@@ -1393,9 +1414,22 @@ function renderReports(){
   const noComp=ranked.filter(r=>!(r.i.comps||[]).length).length;
   el.innerHTML=`
     <div class="cats" style="padding-bottom:12px">
-      <button class="chip ${repRange==='all'?'on':''}" data-rr="all">كل الفترة</button>
       <button class="chip ${repRange==='today'?'on':''}" data-rr="today">النهاردة</button>
+      <button class="chip ${repRange==='yesterday'?'on':''}" data-rr="yesterday">أمس</button>
+      <button class="chip ${repRange==='week'?'on':''}" data-rr="week">الأسبوع ده</button>
+      <button class="chip ${repRange==='month'?'on':''}" data-rr="month">الشهر ده</button>
+      <button class="chip ${repRange==='all'?'on':''}" data-rr="all">كل الفترة</button>
+      <button class="chip ${repRange==='custom'?'on':''}" data-rr="custom">تاريخ مخصص</button>
     </div>
+    ${repRange==='custom'?`<div class="card" style="margin-bottom:12px">
+      <h2>تاريخ مخصص</h2>
+      <div class="cols" style="grid-template-columns:1fr 1fr">
+        <div class="field" style="margin:0"><label>من</label><input id="repFrom" type="date" value="${esc(repFrom||todayStr())}" max="${todayStr()}"></div>
+        <div class="field" style="margin:0"><label>إلى</label><input id="repTo" type="date" value="${esc(repTo||todayStr())}" max="${todayStr()}"></div>
+      </div>
+      <button class="btn" id="repApply" style="margin-top:12px">تطبيق التاريخ</button>
+    </div>`:''}
+    <div class="tiny muted" style="margin:-4px 0 10px;font-weight:700">الفترة: ${esc(R.label)}</div>
     <div class="hero" style="background:linear-gradient(160deg,#123b2c,#1b6a56)">
       <div class="lbl">صافي الربح (مبيعات − خامات مستهلكة − مصاريف − هادر)</div>
       <div class="big num">${money(t.net)}</div>
@@ -1428,7 +1462,7 @@ function renderReports(){
         const st=shiftTotals(s);
         return `<div class="li" data-shift="${s.id}">
           <div class="ic">${s.closed?ic('lock'):ic('receipt')}</div>
-          <div class="tx"><b>${fDay(s.openedAt)}</b><span>${s.closed?'مقفلة · فرق '+(s.diff===0?'مطابق':num(s.diff)):'مفتوحة'} · مبيعات ${num(st.sales)} ج.م</span></div>
+          <div class="tx"><b>${fDay(s.openedAt)}</b><span>فتح ${fTime(s.openedAt)} · ${s.closed?'قفل '+fDay(s.closedAt)+' '+fTime(s.closedAt):'لسه مفتوحة'} · ${s.closed?'فرق '+(s.diff===0?'مطابق':num(s.diff)):'—'} · مبيعات ${num(st.sales)} ج.م</span></div>
           <div class="amt num" style="color:${st.net>=0?'var(--ok)':'var(--bad)'}">${num(st.net)}</div>
         </div>`;}).join('')}</div>`:`<div class="empty"><span class="em">${ic('chart',34)}</span>مفيش ورديات في الفترة دي</div>`}
     </div>
@@ -1458,7 +1492,17 @@ function renderReports(){
     </div>
     ${shifts.length?`<div class="card"><h2>ملاحظة</h2><div class="tiny muted">صافي الربح = المبيعات − تكلفة الخامات المستهلكة − المصاريف − الهادر.<br>أوردرات العاملين بتتحسب هادر بتكلفة مكوناتها (مش بسعر البيع)، ومنفصلة عن الهارد والتالف.<br>سحب المالك وسحب العاملين مش مصاريف تشغيلية، ومش بيقللوا الربح. بيقللوا الكاش اللي في الدرج بس.</div></div>`:''}
   `;
-  el.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>{repRange=b.dataset.rr;renderReports();});
+  el.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>{
+    repRange=b.dataset.rr;
+    if(repRange==='custom'&&!repFrom){ repFrom=todayStr(); repTo=todayStr(); }
+    renderReports();
+  });
+  if($('#repApply')) $('#repApply').onclick=()=>{
+    const f=$('#repFrom').value, t2=$('#repTo').value;
+    if(!f||!t2) return toast('اختار التاريخين');
+    if(f>t2) return toast('«من» لازم تكون قبل «إلى»');
+    repFrom=f; repTo=t2; renderReports(); toast('اتفلتر');
+  };
   el.querySelectorAll('[data-shift]').forEach(b=>b.onclick=()=>shiftDetail(b.dataset.shift));
   if($('#allItems')) $('#allItems').onclick=()=>allItemsSheet(ranked);
 }
