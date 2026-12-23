@@ -270,7 +270,7 @@ main{padding:14px 14px 8px;max-width:560px;margin:0 auto}
   </div>
 </div>
 <script>
-const APP_VERSION='18';
+const APP_VERSION='19';
 const APP_BUILD='2026-12-23';
 /* ================= التخزين ================= */
 let KEY='cafe_app_v1';
@@ -465,7 +465,7 @@ function normalize(d){
     if(!db.items.some(i=>i.name==='شيشة')) db.items.push({id:uid('i'),name:'شيشة',price:40,cat:(db.cats.find(c=>c.name==='شيشة')||{id:db.cats[0].id}).id,comps:[{matId:shishaMat.id,qty:Number(shishaMat.perCup)||1}]});
     db.v=2;
   }
-  db.workers.forEach(w=>{ if(w.dayRate==null){ w.dayRate=Number(w.salary)||0; delete w.salary; } });
+  db.workers.forEach(w=>{ if(w.dayRate==null){ w.dayRate=Number(w.salary)||0; delete w.salary; } if(w.openingDue==null) w.openingDue=0; if(w.openingDate==null) w.openingDate=''; });
   if(!db.ps||typeof db.ps!=='object') db.ps={rates:{single:25,multi:40,vip:30}};
   db.ps.rates=Object.assign({single:25,multi:40,vip:30},db.ps.rates||{});
   delete db.ps.devices;
@@ -677,7 +677,7 @@ function shiftTotals(s){
   const purch=r2((DB.purchases||[]).filter(p=>p.shiftId===s.id).reduce((a,p)=>a+p.qty*p.unitPrice,0));
   const staffOrdersCost=r2(staffOrders.reduce((a,o)=>a+orderConsumed(o),0));
   const cons=r2(shiftConsumed(s)-staffOrdersCost);
-  const costs=r2(spent+waste+staffOrdersCost);
+  const costs=r2(spent+waste+staffOrdersCost+staff);
   const net=r2(sales-costs-cons);
   const expected=r2((Number(s.opening)||0)+cash-spent-waste-withdraw-staff-purch);
   return {cash:r2(cash),card:r2(card),vodafone:r2(vodafone),instapay:r2(instapay),sales,count,staffOrders:staffOrders.length,staffOrdersCost,spent,waste,withdraw,staff,purch,cons,costs,net,expected,cancelledCount};
@@ -1340,7 +1340,7 @@ function closeShiftFlow(){
       <div class="row"><span class="muted tiny">مصاريف + هادر</span><span class="num">${num(t.costs)}</span></div>
       ${t.staffOrders?`<div class="row"><span class="muted tiny">منها أوردرات عاملين (هادر)</span><span class="num">${num(t.staffOrdersCost)}</span></div>`:''}
       <div class="row"><span class="muted tiny">سحب المالك</span><span class="num">${num(t.withdraw)}</span></div>
-      <div class="row"><span class="muted tiny">سحب العاملين</span><span class="num">${num(t.staff)}</span></div>
+      <div class="row"><span class="muted tiny">مدفوعات عاملين (مصروف)</span><span class="num">${num(t.staff)}</span></div>
       <div class="row"><span class="muted tiny">مشتريات خامات</span><span class="num">${num(t.purch)}</span></div>
     </div>
     ${openT?`<div class="tiny" style="color:var(--warn);font-weight:700;margin:0 0 12px">تنبيه: فيه ${openT} طاولة لسه مفتوحة ومش مدفوعة. هتفضل موجودة بعد إغلاق الوردية، وتتحسب في الوردية اللي هتدفع فيها.</div>`:''}
@@ -1373,7 +1373,7 @@ function closeShiftFlow(){
         <div class="row"><span class="muted tiny">منها إنستا باي</span><span class="num">${num(tt.instapay)}</span></div>
         <div class="row"><span class="muted tiny">المصاريف + الهادر</span><span class="num">${money(tt.costs)}</span></div>
         <div class="row"><span class="muted tiny">سحب المالك</span><span class="num">${money(tt.withdraw)}</span></div>
-        <div class="row"><span class="muted tiny">سحب العاملين</span><span class="num">${money(tt.staff)}</span></div>
+        <div class="row"><span class="muted tiny">مدفوعات عاملين (مصروف)</span><span class="num">${money(tt.staff)}</span></div>
         <div class="row"><span class="muted tiny">مشتريات خامات</span><span class="num">${money(tt.purch)}</span></div>
         <div class="row"><span class="muted tiny">صافي الربح</span><b class="num" style="color:var(--ok)">${money(tt.net)}</b></div>
         <div class="divider" style="margin:10px 0"></div>
@@ -1449,20 +1449,20 @@ function renderReports(){
     </div>`:''}
     <div class="tiny muted" style="margin:-4px 0 10px;font-weight:700">الفترة: ${esc(R.label)}</div>
     <div class="hero" style="background:linear-gradient(160deg,#123b2c,#1b6a56)">
-      <div class="lbl">صافي الربح (مبيعات − خامات مستهلكة − مصاريف − هادر)</div>
+      <div class="lbl">صافي الربح (مبيعات − خامات مستهلكة − مصاريف − هادر − مدفوعات عاملين)</div>
       <div class="big num">${money(t.net)}</div>
       <div class="sub">${shifts.length} وردية · ${t.count} أوردر</div>
       <div class="split">
         <div><div class="k">مبيعات</div><div class="v num">${money(t.sales)}</div></div>
         <div><div class="k">خامات مستهلكة</div><div class="v num">${money(t.cons)}</div></div>
-        <div><div class="k">مصاريف + هادر</div><div class="v num">${money(t.costs)}</div></div>
+        <div><div class="k">مصاريف + هادر + رواتب</div><div class="v num">${money(t.costs)}</div></div>
       </div>
     </div>
     <div class="cols">
       <div class="kpi"><div class="lbl">هادر / تالف</div><div class="val num">${num(t.waste)}</div></div>
       <div class="kpi"><div class="lbl">أوردرات عاملين (هادر)</div><div class="val num">${num(t.staffOrdCost)}</div></div>
       <div class="kpi"><div class="lbl">سحب المالك</div><div class="val num">${num(t.withdraw)}</div></div>
-      <div class="kpi"><div class="lbl">سحب العاملين</div><div class="val num">${num(t.staff)}</div></div>
+      <div class="kpi"><div class="lbl">مدفوعات عاملين</div><div class="val num">${num(t.staff)}</div></div>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>طرق الدفع <small>إجمالي الفترة</small></h2>
@@ -1508,7 +1508,7 @@ function renderReports(){
       ${noComp?`<div class="tiny" style="color:var(--warn);margin-top:10px">${noComp} صنف لسه من غير مكونات مسجلة، تكلفته محسوبة صفر — سجل مكوناته عشان الهامش يبان صح.</div>`:''}
       <button class="btn ghost" id="allItems" style="margin-top:12px">كل الأصناف والتكاليف</button>
     </div>
-    ${shifts.length?`<div class="card"><h2>ملاحظة</h2><div class="tiny muted">صافي الربح = المبيعات − تكلفة الخامات المستهلكة − المصاريف − الهادر.<br>أوردرات العاملين بتتحسب هادر بتكلفة مكوناتها (مش بسعر البيع)، ومنفصلة عن الهارد والتالف.<br>سحب المالك وسحب العاملين مش مصاريف تشغيلية، ومش بيقللوا الربح. بيقللوا الكاش اللي في الدرج بس.</div></div>`:''}
+    ${shifts.length?`<div class="card"><h2>ملاحظة</h2><div class="tiny muted">صافي الربح = المبيعات − تكلفة الخامات المستهلكة − المصاريف − الهادر − مدفوعات العاملين.<br>أوردرات العاملين بتتحسب هادر بتكلفة مكوناتها (مش بسعر البيع)، ومنفصلة عن الهارد والتالف.<br>مدفوعات العاملين (السلف والسحب) بتتحسب مصروف في الربح وبتقلل الكاش في الدرج كمان. المستحق السابق (الرصيد الافتتاحي) مش بيتحسب مصروف — هو رصيد ليه عند الكافيه.<br>سحب المالك مش مصروف تشغيلي، بيقلل الكاش اللي في الدرج بس.</div></div>`:''}
   `;
   el.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>{
     repRange=b.dataset.rr;
@@ -1554,7 +1554,7 @@ function shiftDetail(id){
       <div class="row"><span class="muted tiny">أوردرات عاملين (هادر)</span><span class="num">${num(t.staffOrdersCost)}</span></div>
       <div class="row"><span class="muted tiny">خامات مستهلكة</span><span class="num">${num(t.cons)}</span></div>
       <div class="row"><span class="muted tiny">سحب المالك</span><span class="num">${num(t.withdraw)}</span></div>
-      <div class="row"><span class="muted tiny">سحب العاملين</span><span class="num">${num(t.staff)}</span></div>
+      <div class="row"><span class="muted tiny">مدفوعات عاملين (مصروف)</span><span class="num">${num(t.staff)}</span></div>
       <div class="row"><span class="muted tiny">مشتريات خامات</span><span class="num">${num(t.purch)}</span></div>
       <div class="divider" style="margin:10px 0"></div>
       <div class="row"><span class="muted tiny">صافي الربح</span><b class="num" style="color:var(--ok)">${money(t.net)}</b></div>
@@ -2103,7 +2103,9 @@ function workerStats(w,from){
   const absent=att.filter(a=>a.status==='absent').length;
   const rate=r2(Number(w.dayRate)||0);
   const due=r2(present*rate);
-  return {present,absent,paid,pays,rate,due,remain:r2(due-paid)};
+  const opening=r2(Number(w.openingDue)||0);
+  const total=r2(opening+due);
+  return {present,absent,paid,pays,rate,due,opening,total,remain:r2(total-paid)};
 }
 function confirmSheet(title,sub,yesLabel,onYes,onNo){
   sheet(`<h3>${esc(title)}</h3><p class="muted tiny" style="margin:6px 0 16px">${esc(sub||'')}</p>
@@ -2116,8 +2118,8 @@ function renderStaff(){
   const from = staffRange==='month'?monthStartStr():null;
   const workers=DB.workers||[];
   const today=todayStr();
-  const agg=workers.reduce((a,w)=>{const st=workerStats(w,from);a.due+=st.due;a.paid+=st.paid;return a;},{due:0,paid:0});
-  const totalDue=r2(agg.due), totalPaid=r2(agg.paid);
+  const agg=workers.reduce((a,w)=>{const st=workerStats(w,from);const life=workerStats(w,null);a.due+=st.due;a.paid+=st.paid;a.open+=life.opening;a.bal+=life.remain;return a;},{due:0,paid:0,open:0,bal:0});
+  const totalDue=r2(agg.due), totalPaid=r2(agg.paid), totalOpen=r2(agg.open), totalBal=r2(agg.bal);
   const hereNow=workers.filter(w=>{const a=attOf(w.id,today);return a&&a.status==='present';}).length;
   el.innerHTML=`
     <div class="cats" style="padding-bottom:12px">
@@ -2125,23 +2127,23 @@ function renderStaff(){
       <button class="chip ${staffRange==='all'?'on':''}" data-sr="all">كل الفترة</button>
     </div>
     <div class="cols3">
-      <div class="kpi"><div class="lbl">المستحق</div><div class="val num">${num(totalDue)}</div></div>
-      <div class="kpi"><div class="lbl">اتدفع</div><div class="val num">${num(totalPaid)}</div></div>
+      <div class="kpi"><div class="lbl">إجمالي المستحق ليهم</div><div class="val num">${num(totalBal)}</div></div>
+      <div class="kpi"><div class="lbl">مستحق سابق</div><div class="val num">${num(totalOpen)}</div></div>
       <div class="kpi"><div class="lbl">حاضرين النهاردة</div><div class="val num">${hereNow}/${workers.length}</div></div>
     </div>
     <div class="card" style="margin-top:12px">
       <h2>العاملين <small>${workers.length}</small></h2>
       ${workers.length?`<div class="list">${workers.map(w=>{
-        const st=workerStats(w,from); const a=attOf(w.id,today);
+        const st=workerStats(w,from); const life=workerStats(w,null); const a=attOf(w.id,today);
         const attTxt=a?(a.status==='present'?'حاضر النهاردة':'غايب النهاردة'):'لسه متسجلش النهاردة';
         return `<div class="li" data-worker="${w.id}">
           <div class="ic">${ic('people')}</div>
           <div class="tx"><b>${esc(w.name)}</b><span>${esc(w.role||'عامل')} · أجر اليوم ${num(st.rate)} · ${attTxt}</span></div>
-          <div class="amt num" style="text-align:left"><span style="display:block;color:${st.remain<0?'var(--bad)':(st.remain>0?'var(--ok)':'var(--muted)')}">${num(Math.abs(st.remain))}</span><span class="tiny muted" style="font-weight:400">${st.remain<0?'زيادة':'متبقي'} · حضر ${st.present}</span></div>
+          <div class="amt num" style="text-align:left"><span style="display:block;color:${life.remain<0?'var(--bad)':(life.remain>0?'var(--ok)':'var(--muted)')}">${num(Math.abs(life.remain))}</span><span class="tiny muted" style="font-weight:400">${life.remain<0?'مديون':'الباقي ليه'} · حضر ${st.present}</span></div>
         </div>`;}).join('')}</div>`:`<div class="empty"><span class="em">${ic('people',34)}</span>مفيش عاملين مسجلين لسه</div>`}
     </div>
     <button class="btn" id="btnAddWorker">إضافة عامل</button>
-    <div class="card" style="margin-top:12px"><div class="tiny muted">سحب العاملين وسلفهم بيقللوا الكاش اللي في الدرج، بس مش مصاريف تشغيلية ومش بتقلل صافي الربح — زي سحب المالك بالظبط.</div></div>
+    <div class="card" style="margin-top:12px"><div class="tiny muted">سحب العاملين وسلفهم بتقلل الكاش في الدرج، وبتتحسب مصروف في صافي الربح. المستحق السابق (الرصيد الافتتاحي) بيتضاف لرصيد العامل مرة واحدة ومش بيتحسب مصروف.</div></div>
   `;
   el.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{staffRange=b.dataset.sr;renderStaff();});
   el.querySelectorAll('[data-worker]').forEach(r=>r.onclick=()=>workerSheet(r.dataset.worker));
@@ -2154,6 +2156,9 @@ function workerForm(id){
     <div class="field"><label>الوظيفة (اختياري)</label><input id="wRole" type="text" maxlength="30" value="${w&&w.role?esc(w.role):''}" placeholder="مثال: بارستا"></div>
     <div class="field"><label>أجر اليوم (${esc(DB.settings.currency)})</label><input id="wRate" class="num" type="number" inputmode="decimal" step="10" min="0" value="${w&&w.dayRate?w.dayRate:''}" placeholder="0"></div>
     <div class="tiny muted" style="margin:-4px 0 12px">حضور اليوم بيستحق أجر اليوم، والغياب مفيش استحقاق.</div>
+    <div class="field"><label>مستحق سابق (اختياري)</label><input id="wOpen" class="num" type="number" inputmode="decimal" step="10" min="0" value="${w&&Number(w.openingDue)?w.openingDue:''}" placeholder="مثال: 1000"></div>
+    <div class="field"><label>تاريخ المستحق السابق</label><input id="wOpenDate" type="date" value="${w&&w.openingDate?w.openingDate:todayStr()}" max="${todayStr()}"></div>
+    <div class="tiny muted" style="margin:-4px 0 12px">مبلغ ليه عند الكافيه من قبل البرنامج — بيتحسب في رصيده مرة واحدة.</div>
     <button class="btn" id="wSave">حفظ</button>
     <button class="btn ghost" id="wCancel" style="margin-top:10px">رجوع</button>`);
   $('#wCancel').onclick=()=>{ if(w) workerSheet(w.id); else closeSheet(); };
@@ -2161,8 +2166,10 @@ function workerForm(id){
     const name=$('#wName').value.trim(); if(!name) return toast('اكتب اسم العامل');
     const role=$('#wRole').value.trim();
     const dayRate=r2($('#wRate').value||0);
-    if(w){ w.name=name; w.role=role; w.dayRate=dayRate; }
-    else { DB.workers.push({id:uid('w'),name,role,dayRate}); }
+    const openDue=r2($('#wOpen').value||0);
+    const openDate=openDue>0?($('#wOpenDate').value||todayStr()):'';
+    if(w){ w.name=name; w.role=role; w.dayRate=dayRate; w.openingDue=openDue; w.openingDate=openDate; }
+    else { DB.workers.push({id:uid('w'),name,role,dayRate,openingDue:openDue,openingDate:openDate}); }
     save(); renderStaff(); if(w) workerSheet(w.id); else closeSheet(); toast('اتحفظ');
   };
 }
@@ -2170,20 +2177,34 @@ function workerSheet(wid){
   const w=(DB.workers||[]).find(x=>x.id===wid); if(!w) return;
   const from=staffRange==='month'?monthStartStr():null;
   const st=workerStats(w,from);
+  const life=workerStats(w,null);
   const today=todayStr(); const a=attOf(w.id,today);
   const atts=(DB.attendance||[]).filter(x=>x.workerId===w.id).sort((x,y)=>x.date<y.date?1:-1).slice(0,12);
   const pays=(DB.staffPay||[]).filter(p=>p.workerId===w.id).sort((x,y)=>y.at-x.at).slice(0,15);
   sheet(`<h3>${esc(w.name)}</h3>
     <div class="tiny muted" style="margin:2px 0 12px">${esc(w.role||'عامل')} · ${staffRange==='month'?'الشهر ده':'كل الفترة'}</div>
     <div class="card" style="box-shadow:none;background:#f6f9f7;margin:0 0 12px">
-      <div class="row"><span class="muted tiny">أيام الحضور</span><b class="num">${st.present}</b></div>
-      <div class="row"><span class="muted tiny">أيام الغياب</span><span class="num">${st.absent}</span></div>
-      <div class="row"><span class="muted tiny">أجر اليوم</span><span class="num">${money(st.rate)}</span></div>
-      <div class="row"><span class="muted tiny">المستحق (${st.present} × ${num(st.rate)})</span><b class="num">${money(st.due)}</b></div>
-      <div class="row"><span class="muted tiny">اللي خده</span><span class="num">${money(st.paid)}</span></div>
+      <div class="tiny" style="font-weight:700;margin-bottom:8px">الرصيد الكلي (من أول البرنامج)</div>
+      <div class="row"><span class="muted tiny">مستحق سابق (رصيد افتتاحي)${w.openingDate?' · '+dateLabel(w.openingDate):''}</span><span class="num">${money(life.opening)}</span></div>
+      <div class="row"><span class="muted tiny">مستحق من الحضور (${life.present} يوم × ${num(life.rate)})</span><span class="num">${money(life.due)}</span></div>
+      <div class="row"><span class="muted tiny">إجمالي المستحق له</span><b class="num">${money(life.total)}</b></div>
+      <div class="row"><span class="muted tiny">السحوبات والسلف</span><span class="num" style="color:var(--bad)">−${num(life.paid)}</span></div>
       <div class="divider" style="margin:8px 0"></div>
-      <div class="row"><span class="muted tiny">${st.remain<0?'خد أكتر من حقه بـ':'المتبقي له'}</span><b class="num" style="font-size:17px;color:${st.remain<0?'var(--bad)':(st.remain>0?'var(--ok)':'var(--muted)')}">${money(Math.abs(st.remain))}</b></div>
+      <div class="row"><span class="muted tiny">${life.remain<0?'مديون للكافيه بـ':'الباقي ليه'}</span><b class="num" style="font-size:18px;color:${life.remain<0?'var(--bad)':(life.remain>0?'var(--ok)':'var(--muted)')}">${money(Math.abs(life.remain))}</b></div>
     </div>
+    <div class="card" style="box-shadow:none;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);margin:0 0 12px">
+      <div class="tiny" style="font-weight:700;margin-bottom:6px">${staffRange==='month'?'الشهر ده':'كل الفترة'}</div>
+      <div class="row"><span class="muted tiny">أيام الحضور / الغياب</span><b class="num">${st.present} / ${st.absent}</b></div>
+      <div class="row"><span class="muted tiny">أجر اليوم</span><span class="num">${money(st.rate)}</span></div>
+      <div class="row"><span class="muted tiny">مستحق الفترة</span><span class="num">${money(st.due)}</span></div>
+      <div class="row"><span class="muted tiny">اتدفع في الفترة</span><span class="num">${money(st.paid)}</span></div>
+    </div>
+    <div class="divider"></div>
+    <div class="tiny" style="font-weight:700;margin-bottom:8px">مستحق سابق (رصيد افتتاحي)</div>
+    <div class="field"><label>المبلغ (${esc(DB.settings.currency)})</label><input id="opAmount" class="num" type="number" inputmode="decimal" step="10" min="0" value="${Number(w.openingDue)||''}" placeholder="مثال: 1000"></div>
+    <div class="field"><label>تاريخ الاستحقاق</label><input id="opDate" type="date" value="${w.openingDate||today}" max="${today}"></div>
+    <button class="btn ghost" id="opSave">حفظ المستحق السابق</button>
+    <div class="tiny muted" style="margin:8px 0 0;line-height:1.8">ده رصيد ليه عند الكافيه من قبل البرنامج. بيتسجل مرة واحدة، وبيتضاف على مستحقه، ومش بيتحسب مصروف ومش بيتحسب مرتين.</div>
 
     ${(()=>{const so=workerStaffOrders(w);const tot=r2(so.reduce((a,x)=>a+x.cost,0));
       return `<div class="card" style="box-shadow:none;background:#fffbf4;box-shadow:inset 0 0 0 1.5px #f0e2cc;margin:0 0 12px">
@@ -2261,6 +2282,12 @@ function workerSheet(wid){
   $('#sheet').querySelectorAll('[data-delatt]').forEach(b=>b.onclick=()=>{
     confirmSheet('حذف اليوم؟','هيتشال تسجيل الحضور لليوم ده', 'احذف', ()=>{ delAtt(b.dataset.delatt); renderStaff(); re(); toast('اتحذف'); }, re);
   });
+  $('#opSave').onclick=()=>{
+    const amt=r2($('#opAmount').value||0);
+    const d=$('#opDate').value||'';
+    w.openingDue=amt; w.openingDate=amt>0?d:'';
+    save(); renderStaff(); re(); toast(amt>0?'اتسجل مستحق سابق '+money(amt):'اتشال المستحق السابق');
+  };
   $('#wEdit').onclick=()=>workerForm(w.id);
   $('#wBack').onclick=closeSheet;
   $('#wDel').onclick=()=>confirmSheet('حذف العامل؟','هتتشال بياناته وحضوره وسحوباته', 'احذف', ()=>{
