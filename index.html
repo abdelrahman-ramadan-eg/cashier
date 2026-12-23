@@ -295,8 +295,8 @@ function defaults(){
       {id:'i3',name:'قهوة فرنساوي',price:35,cat:'c1'},
       {id:'i4',name:'قهوة بندق',price:35,cat:'c1'},
       {id:'i5',name:'قهوة نوتيلا',price:40,cat:'c1'},
-      {id:'i6',name:'سرينو ص',price:30,cat:'c1'},
-      {id:'i7',name:'سرينو ك',price:40,cat:'c1'},
+      {id:'i6',name:'اسبريسو ص',price:30,cat:'c1'},
+      {id:'i7',name:'اسبريسو ك',price:40,cat:'c1'},
       {id:'i8',name:'ميكاتو ص',price:30,cat:'c1'},
       {id:'i9',name:'كونتادو ص',price:35,cat:'c1'},
       {id:'i10',name:'كوفي ميكس ت',price:25,cat:'c1'},
@@ -517,6 +517,13 @@ function normalize(d){
       if(mm && Number(mm.packSize)===55) mm.packSize=54;
     });
     db.v=8;
+  }
+  if((db.v||1)<9){
+    [['i6','سرينو ص','اسبريسو ص'],['i7','سرينو ك','اسبريسو ك']].forEach(([id,from,to])=>{
+      const it=(db.items||[]).find(x=>x&&x.id===id);
+      if(it && it.name===from) it.name=to;
+    });
+    db.v=9;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
