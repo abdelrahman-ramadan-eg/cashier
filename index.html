@@ -421,14 +421,14 @@ function defaults(){
       {id:'i129',name:'مياه',price:10,cat:'c8',comps:[{matId:'m9',qty:1}]}
     ],
     materials:[
-      {id:'m1',name:'معسل قص',unit:'حجر',packSize:55,perCup:1,serving:'أوردر'},
-      {id:'m2',name:'معسل سلوم',unit:'حجر',packSize:55,perCup:1,serving:'أوردر'},
+      {id:'m1',name:'معسل قص',unit:'حجر',packSize:54,perCup:1,serving:'أوردر'},
+      {id:'m2',name:'معسل سلوم',unit:'حجر',packSize:54,perCup:1,serving:'أوردر'},
       {id:'m12',name:'معسل فواكه',unit:'حجر',packSize:55,perCup:1,serving:'أوردر'},
       {id:'m3',name:'فحم',unit:'قطعة',packSize:24,perCup:0.4,serving:'أوردر'},
       {id:'m4',name:'شاي',unit:'جرام',packSize:500,perCup:5,serving:'أوردر'},
       {id:'m5',name:'سكر',unit:'جرام',packSize:1000,perCup:10,serving:'أوردر'},
       {id:'m6',name:'لبن',unit:'لتر',packSize:12,perCup:0.05,serving:'أوردر'},
-      {id:'m7',name:'قهوة',unit:'جرام',packSize:1000,perCup:10,serving:'أوردر'},
+      {id:'m7',name:'قهوة',unit:'جرام',packSize:1000,perCup:10,serving:'أوردر',packPrice:600},
       {id:'m8',name:'نسكافيه',unit:'جرام',packSize:200,perCup:3,serving:'أوردر'},
       {id:'m9',name:'مياه',unit:'زجاجة',packSize:24,perCup:1,serving:'أوردر'},
       {id:'m10',name:'كولا',unit:'زجاجة',packSize:24,perCup:1,serving:'أوردر'},
@@ -449,7 +449,7 @@ function normalize(d){
   ['shifts','items','cats','workers','attendance','staffPay','materials','purchases','tableOrders'].forEach(k=>{ if(!Array.isArray(db[k])) db[k]=[]; });
   if(!db.settings||typeof db.settings!=='object') db.settings={cafeName:'الكاشير',currency:'ج.م'};
   db.items.forEach(i=>{ if(!Array.isArray(i.comps)) i.comps=[]; });
-  db.materials.forEach(m=>{ if(m.packSize==null) m.packSize=1000; if(m.perCup==null) m.perCup=0; if(!m.serving) m.serving='كوباية'; });
+  db.materials.forEach(m=>{ if(m.packSize==null) m.packSize=1000; if(m.perCup==null) m.perCup=0; if(!m.serving) m.serving='كوباية'; if(m.packPrice==null) m.packPrice=0; });
   if((db.v||1)<2){
     if(!db.cats.some(c=>c.name==='شيشة')) db.cats.push({id:'c5',name:'شيشة'});
     let shishaMat=db.materials.find(m=>m.name==='معسل');
@@ -504,6 +504,19 @@ function normalize(d){
       milk.packSize=12; milk.perCup=0.05;
     }
     db.v=6;
+  }
+  if((db.v||1)<7){
+    (db.materials||[]).forEach(m=>{ if(m&&m.packPrice==null) m.packPrice=0; });
+    const cof=(db.materials||[]).find(m=>m&&m.id==='m7');
+    if(cof && !Number(cof.packPrice)) cof.packPrice=600;
+    db.v=7;
+  }
+  if((db.v||1)<8){
+    ['m1','m2'].forEach(id=>{
+      const mm=(db.materials||[]).find(x=>x&&x.id===id);
+      if(mm && Number(mm.packSize)===55) mm.packSize=54;
+    });
+    db.v=8;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
@@ -1587,7 +1600,8 @@ function itemSheet(id){
       <div class="tiny muted" style="margin:-6px 0 12px">السعر فوق بيتحسب لكل ${it&&it.askUnit?esc(it.askUnit):'حجر'}، والفاتورة = العدد × السعر.</div>
     </div>
     <button class="btn" id="itSave">حفظ</button>
-    ${it?`<button class="btn ghost" id="itComps" style="margin-top:10px">المكونات (${(it.comps||[]).length}) · تكلفة ${money(itemCost(it))}</button>`:''}
+    ${it?`<button class="btn ghost" id="itComps" style="margin-top:10px">المكونات والخامات (${(it.comps||[]).length}) · تعديل · تكلفة ${money(itemCost(it))}</button>
+    <div class="tiny muted" style="margin:6px 0 0">من هنا تعدّل خامات الصنف والكمية اللي كل أوردر بيسحبها.</div>`:''}
     ${it?`<button class="btn danger" id="itDel" style="margin-top:10px">حذف الصنف</button>`:''}
     <button class="btn ghost" id="itCancel" style="margin-top:10px">رجوع</button>`);
   $('#itCancel').onclick=closeSheet;
@@ -1617,7 +1631,9 @@ function matAvg(m){
   const ps=(DB.purchases||[]).filter(p=>p.matId===m.id);
   const q=ps.reduce((a,p)=>a+Number(p.qty||0),0);
   const amt=ps.reduce((a,p)=>a+Number(p.qty||0)*Number(p.unitPrice||0),0);
-  return q?r2(amt/q):0;
+  if(q) return r2(amt/q);
+  const pp=Number(m.packPrice||0), pk=Number(m.packSize||0);
+  return (pp>0&&pk>0)?r2(pp/pk):0;
 }
 function matInQty(m){ return r2((DB.purchases||[]).filter(p=>p.matId===m.id).reduce((a,p)=>a+Number(p.qty||0),0)); }
 function matInAmount(m){ return r2((DB.purchases||[]).filter(p=>p.matId===m.id).reduce((a,p)=>a+Number(p.qty||0)*Number(p.unitPrice||0),0)); }
@@ -1696,6 +1712,7 @@ function renderMaterials(){
     <div class="card" style="margin-top:12px">
       <h2>الخامات <small>${mats.length}</small></h2>
       <div class="tiny muted" style="margin:-6px 0 10px;line-height:1.8"><b>الحزمة</b> = عدد الوحدات فيها (مثال: ٢٤ زجاجة) · <b>الاستهلاك</b> = الكمية اللي كل أوردر بيسحبها (مثال: ١ زجاجة).</div>
+      <div class="tiny" style="margin:-4px 0 12px;padding:8px 10px;border-radius:12px;background:#fdf8ec;color:#8a6a1f;line-height:1.8">الأرقام هنا <b>تقديرية</b> وقابلة للتعديل. اضغط على أي خامة تعدّل الوحدة والحزمة والاستهلاك وسعر الحزمة، أو عدّل مكونات أي صنف من شاشته.</div>
       ${mats.length?`<div class="list">${mats.map(m=>{
         const bal=matBalance(m), cups=matCups(m), low=matLow(m);
         return `<div class="li" data-mat="${m.id}">
@@ -1727,6 +1744,7 @@ function matForm(id){
     <div class="field"><label>عدد الوحدات في الحزمة</label><input id="mPack" class="num" type="number" inputmode="decimal" step="1" min="0" value="${pack}" placeholder="24"><div class="tiny muted" id="mPackHint" style="margin-top:4px"></div></div>
     <div class="field"><label id="mPerCupLbl">الكمية المستهلكة لكل أوردر</label><input id="mPerCup" class="num" type="number" inputmode="decimal" step="1" min="0" value="${per||''}" placeholder="1"><div class="tiny muted" id="mPerHint" style="margin-top:4px"></div></div>
     <div class="field"><label id="mCupsLbl">أو: الحزمة بتكفي كام أوردر؟</label><input id="mCups" class="num" type="number" inputmode="decimal" step="1" min="0" value="${cups}" placeholder="مثال: 24"></div>
+    <div class="field"><label>سعر الحزمة التقديري (اختياري)</label><input id="mPackPrice" class="num" type="number" inputmode="decimal" step="1" min="0" value="${m&&Number(m.packPrice)?m.packPrice:''}" placeholder="مثال: 600"><div class="tiny muted" style="margin-top:4px">لو لسه مسجلتش مشتريات، التكلفة بتتحسب من الرقم ده. أول ما تسجل مشتريات حقيقية، البرنامج يستخدم متوسطها.</div></div>
     <div class="tiny muted" id="mConv" style="margin:-4px 0 14px"></div>
     <button class="btn" id="mSave">حفظ</button>
     <button class="btn ghost" id="mCancel" style="margin-top:10px">رجوع</button>`);
@@ -1751,9 +1769,10 @@ function matForm(id){
     const unit=$('#mUnit').value.trim()||'وحدة';
     const packSize=r2($('#mPack').value||0);
     const perCup=r2($('#mPerCup').value||0);
+    const packPrice=r2($('#mPackPrice').value||0);
     const serving=(m&&m.serving)||'أوردر';
-    if(m){ m.name=name; m.unit=unit; m.packSize=packSize; m.perCup=perCup; m.serving=serving; }
-    else { DB.materials.push({id:uid('m'),name,unit,packSize,perCup,serving}); }
+    if(m){ m.name=name; m.unit=unit; m.packSize=packSize; m.perCup=perCup; m.serving=serving; m.packPrice=packPrice; }
+    else { DB.materials.push({id:uid('m'),name,unit,packSize,perCup,serving,packPrice}); }
     save(); renderMaterials(); closeSheet(); toast('اتحفظ');
   };
 }
@@ -1835,7 +1854,8 @@ function matSheet(id){
       <div class="row"><span class="muted tiny">عدد الوحدات في الحزمة</span><span class="num">${m.packSize?num(m.packSize)+' '+esc(m.unit||''):'—'}</span></div>
       <div class="row"><span class="muted tiny">الكمية المستهلكة لكل أوردر</span><span class="num">${matPerCup(m)?num(matPerCup(m))+' '+esc(m.unit||''):'مش محدد'}</span></div>
       <div class="row"><span class="muted tiny">يكفي كام مرة استهلاك</span><b class="num">${matCups(m)===null?'—':matCups(m)+' مرة'}</b></div>
-      <div class="row"><span class="muted tiny">متوسط سعر الوحدة</span><span class="num">${money(avg)}</span></div>
+      <div class="row"><span class="muted tiny">${(DB.purchases||[]).some(p=>p.matId===m.id)?'متوسط سعر الوحدة (من المشتريات)':'سعر الوحدة التقديري'}</span><span class="num">${money(avg)}</span></div>
+      <div class="row"><span class="muted tiny">سعر الحزمة التقديري</span><span class="num">${Number(m.packPrice||0)?money(m.packPrice):'—'}</span></div>
       <div class="row"><span class="muted tiny">قيمة الرصيد</span><span class="num">${money(bal>0?bal*avg:0)}</span></div>
     </div>
     ${matLow(m)?`<div class="tiny" style="color:var(--bad);font-weight:700;margin:0 0 10px">تنبيه: ${matLow(m).txt} — الباقي ${num(bal)} ${esc(m.unit||'')}${matCups(m)!==null?' ('+matCups(m)+' أوردر)':''}</div>`:''}
@@ -1873,6 +1893,7 @@ function recipeSheet(itemId){
   const cost=itemCost(it), margin=r2(it.price-cost);
   const pct=it.price?Math.round(margin/it.price*100):0;
   sheet(`<h3>مكونات ${esc(it.name)}</h3>
+    <div class="tiny" style="margin:6px 0 10px;padding:8px 10px;border-radius:12px;background:#fdf8ec;color:#8a6a1f;line-height:1.8">النسب <b>تقديرية</b> وممكن تعدّلها في أي وقت: غيّر الخامة من القائمة أو اكتب الكمية، والتغيير بيتحفظ لوحده.</div>
     <div class="card" style="box-shadow:none;background:#f6f9f7;margin:10px 0 12px">
       <div class="row"><span class="muted tiny">سعر البيع</span><b class="num">${money(it.price)}</b></div>
       <div class="row"><span class="muted tiny">تكلفة المكونات</span><span class="num">${money(cost)}</span></div>
@@ -1881,14 +1902,20 @@ function recipeSheet(itemId){
     ${!(it.comps||[]).length?`<div class="tiny" style="color:var(--warn);margin-bottom:10px">مفيش مكونات مسجلة، فتكلفة الصنف محسوبة صفر.</div>`:''}
     ${(it.comps||[]).length?`<div class="list">${it.comps.map((c,idx)=>{
       const m=matById(c.matId);
-      return `<div class="li">
-        <div class="tx"><b>${esc(m?m.name:'خامة محذوفة')}</b><span>${num(c.qty)} ${esc(m?m.unit:'')} · ${money(r2(Number(c.qty||0)*matAvg(m)))}</span></div>
+      return `<div class="li" style="flex-wrap:wrap;gap:8px;align-items:center">
+        <div class="tx" style="flex:1 1 100%;min-width:0">
+          <select class="rcmat" data-i="${idx}" style="width:100%;padding:9px 10px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:inherit;color:inherit">
+            ${mats.map(x=>`<option value="${x.id}" ${x.id===c.matId?'selected':''}>${esc(x.name)} (${esc(x.unit||'')})</option>`).join('')}
+          </select>
+          <span style="display:block;margin-top:6px">${num(c.qty)} ${esc(m?m.unit:'')} · تكلفة ${money(r2(Number(c.qty||0)*matAvg(m)))}</span>
+        </div>
+        <input class="rcq num" data-i="${idx}" type="number" inputmode="decimal" step="any" min="0" value="${c.qty}" style="width:92px;padding:9px 10px;border-radius:12px;border:1.5px solid var(--line);font:inherit;text-align:center">
         <button class="del" data-delcomp="${idx}">حذف</button>
       </div>`;}).join('')}</div>`:''}
     <div class="divider"></div>
     ${mats.length?`<div class="field"><label>إضافة مكون</label>
       <select id="rcMat">${mats.map(m=>`<option value="${m.id}">${esc(m.name)} (${esc(m.unit||'')})</option>`).join('')}</select></div>
-      <div class="field"><label>الكمية المستخدمة في الوحدة</label><input id="rcQty" class="num" type="number" inputmode="decimal" step="1" min="0" placeholder="${matPerCup(matById(mats[0].id))?'مثال: '+matPerCup(matById(mats[0].id)):'مثال: 18'}"></div>
+      <div class="field"><label>الكمية المستخدمة في الأوردر</label><input id="rcQty" class="num" type="number" inputmode="decimal" step="1" min="0" placeholder="${matPerCup(matById(mats[0].id))?'مثال: '+matPerCup(matById(mats[0].id)):'مثال: 18'}"></div>
       <div class="tiny muted" id="rcHint" style="margin:-4px 0 10px"></div>
       <button class="btn" id="rcAdd">إضافة</button>`:`<div class="tiny muted">ضيف خامات الأول من تاب الخامات.</div>`}
     <button class="btn ghost" id="rcBack" style="margin-top:10px">رجوع</button>`);
@@ -1906,6 +1933,24 @@ function recipeSheet(itemId){
       save(); recipeSheet(itemId); renderSettings(); toast('اتضاف');
     };
   }
+  $('#sheet').querySelectorAll('.rcq').forEach(inp=>{
+    inp.onchange=()=>{
+      const c=it.comps[Number(inp.dataset.i)]; if(!c) return;
+      const v=r2(inp.value||0);
+      if(!(v>0)) return toast('الكمية لازم تكون أكبر من صفر');
+      c.qty=v; save(); recipeSheet(itemId); renderSettings(); toast('اتعدلت الكمية');
+    };
+  });
+  $('#sheet').querySelectorAll('.rcmat').forEach(sel=>{
+    sel.onchange=()=>{
+      const idx=Number(sel.dataset.i), c=it.comps[idx]; if(!c) return;
+      if(sel.value===c.matId) return;
+      const dup=it.comps.find((x,j)=>j!==idx&&x.matId===sel.value);
+      if(dup){ dup.qty=r2(Number(dup.qty||0)+Number(c.qty||0)); it.comps.splice(idx,1); }
+      else c.matId=sel.value;
+      save(); recipeSheet(itemId); renderSettings(); toast('اتعدلت الخامة');
+    };
+  });
   $('#sheet').querySelectorAll('[data-delcomp]').forEach(b=>b.onclick=()=>{
     it.comps.splice(Number(b.dataset.delcomp),1); save(); recipeSheet(itemId); renderSettings(); toast('اتحذف');
   });
