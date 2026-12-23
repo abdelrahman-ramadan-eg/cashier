@@ -301,7 +301,7 @@ function defaults(){
       {id:'i9',name:'كونتادو ص',price:35,cat:'c1'},
       {id:'i10',name:'كوفي ميكس ت',price:25,cat:'c1'},
       {id:'i11',name:'نسكافيه بلاك ت',price:25,cat:'c1'},
-      {id:'i12',name:'نسكافيه ك',price:35,cat:'c1',comps:[{matId:'m8',qty:3},{matId:'m6',qty:50},{matId:'m5',qty:10}]},
+      {id:'i12',name:'نسكافيه ك',price:35,cat:'c1',comps:[{matId:'m8',qty:3},{matId:'m6',qty:0.05},{matId:'m5',qty:10}]},
       {id:'i13',name:'فلات وايت ص',price:35,cat:'c1'},
       {id:'i14',name:'فلات وايت ك',price:45,cat:'c1'},
       {id:'i15',name:'لاتيه ص',price:40,cat:'c1'},
@@ -427,7 +427,7 @@ function defaults(){
       {id:'m3',name:'فحم',unit:'قطعة',packSize:24,perCup:0.4,serving:'أوردر'},
       {id:'m4',name:'شاي',unit:'جرام',packSize:500,perCup:5,serving:'أوردر'},
       {id:'m5',name:'سكر',unit:'جرام',packSize:1000,perCup:10,serving:'أوردر'},
-      {id:'m6',name:'لبن',unit:'مل',packSize:1000,perCup:50,serving:'أوردر'},
+      {id:'m6',name:'لبن',unit:'لتر',packSize:12,perCup:0.05,serving:'أوردر'},
       {id:'m7',name:'قهوة',unit:'جرام',packSize:1000,perCup:10,serving:'أوردر'},
       {id:'m8',name:'نسكافيه',unit:'جرام',packSize:200,perCup:3,serving:'أوردر'},
       {id:'m9',name:'مياه',unit:'زجاجة',packSize:24,perCup:1,serving:'أوردر'},
@@ -490,6 +490,20 @@ function normalize(d){
     const nx=(Array.isArray(db.items)?db.items:[]).find(it=>it&&it.id==='i12');
     if(nx && nx.name==='نسكافيه ت') nx.name='نسكافيه ك';
     db.v=5;
+  }
+  if((db.v||1)<6){
+    const milk=(Array.isArray(db.materials)?db.materials:[]).find(m=>m&&m.id==='m6');
+    if(milk){
+      if(milk.unit==='مل'||milk.unit==='ملي'){
+        (db.items||[]).forEach(it=>{
+          if(!it||!Array.isArray(it.comps)) return;
+          it.comps.forEach(c=>{ if(c&&c.matId==='m6') c.qty=+(Number(c.qty||0)/1000).toFixed(4); });
+        });
+        milk.unit='لتر';
+      }
+      milk.packSize=12; milk.perCup=0.05;
+    }
+    db.v=6;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
