@@ -270,7 +270,7 @@ main{padding:14px 14px 8px;max-width:560px;margin:0 auto}
   </div>
 </div>
 <script>
-const APP_VERSION='17';
+const APP_VERSION='18';
 const APP_BUILD='2026-12-23';
 /* ================= التخزين ================= */
 let KEY='cafe_app_v1';
@@ -2416,6 +2416,67 @@ function backupSnapshot(tag,obj){
 function saveLocalOnly(){ try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){} }
 function localStamp(){ return (DB&&DB.__meta&&DB.__meta.updatedAt)||0; }
 
+/* ---------- دمج على مستوى السجلات (بدل استبدال السنابشوت كله) ---------- */
+function stableStr(o){
+  if(o===null||typeof o!=='object') return JSON.stringify(o);
+  if(Array.isArray(o)) return '['+o.map(stableStr).join(',')+']';
+  const k=Object.keys(o).sort();
+  return '{'+k.map(x=>JSON.stringify(x)+':'+stableStr(o[x])).join(',')+'}';
+}
+function sameData(a,b){
+  const ca=Object.assign({},a||{}), cb=Object.assign({},b||{});
+  delete ca.__meta; delete cb.__meta;
+  return stableStr(ca)===stableStr(cb);
+}
+function unionIds(a,b,onDup){
+  const map=new Map();
+  (b||[]).forEach(r=>{ if(r&&r.id) map.set(r.id,r); });
+  (a||[]).forEach(r=>{ if(!r||!r.id) return; const ex=map.get(r.id); map.set(r.id, ex?(onDup?onDup(r,ex):r):r); });
+  return Array.from(map.values());
+}
+function mergeShift(a,b){
+  if(!a) return b; if(!b) return a;
+  const out=Object.assign({},b,a);
+  const closedSrc=(b.closed&&(!a.closed||(Number(b.closedAt)||0)>(Number(a.closedAt)||0)))?b:a;
+  if(closedSrc&&closedSrc.closed){ out.closed=true; out.closedAt=closedSrc.closedAt; out.counted=closedSrc.counted; out.diff=closedSrc.diff; }
+  out.orders=unionIds(a.orders,b.orders,(x)=>x);
+  out.expenses=unionIds(a.expenses,b.expenses,(x)=>x);
+  if(a.opening===undefined&&b.opening!==undefined) out.opening=b.opening;
+  if(a.who===undefined&&b.who!==undefined) out.who=b.who;
+  return out;
+}
+function mergeTableOrders(a,b,localNewer){
+  const key=o=>o.id||('t:'+o.zone+':'+o.no);
+  const map=new Map();
+  (b||[]).forEach(o=>{ if(o) map.set(key(o),o); });
+  (a||[]).forEach(o=>{
+    if(!o) return;
+    const k=key(o), ex=map.get(k);
+    if(!ex){ map.set(k,o); return; }
+    map.set(k, localNewer?o:ex);
+  });
+  return Array.from(map.values());
+}
+function mergeDB(local,srv){
+  const L=local||{}, S=srv||{};
+  const out=Object.assign({},S,L);
+  out.v=Math.max(Number(L.v)||0,Number(S.v)||0);
+  const localNewer=(Number(L.__meta&&L.__meta.updatedAt)||0)>=(Number(S.__meta&&S.__meta.updatedAt)||0);
+  const onDup=(a,b)=>localNewer?a:b;
+  out.settings=Object.assign({},S.settings||{},L.settings||{});
+  out.cats=unionIds(L.cats,S.cats,onDup);
+  out.items=unionIds(L.items,S.items,onDup);
+  out.materials=unionIds(L.materials,S.materials,onDup);
+  out.workers=unionIds(L.workers,S.workers,onDup);
+  out.attendance=unionIds(L.attendance,S.attendance,onDup);
+  out.staffPay=unionIds(L.staffPay,S.staffPay,onDup);
+  out.purchases=unionIds(L.purchases,S.purchases,onDup);
+  out.shifts=unionIds(L.shifts,S.shifts,mergeShift);
+  out.tableOrders=mergeTableOrders(L.tableOrders,S.tableOrders,localNewer);
+  out.ps=Object.assign({},S.ps||{},L.ps||{});
+  if(L.ps&&S.ps&&L.ps.rates&&S.ps.rates) out.ps.rates=Object.assign({},S.ps.rates,L.ps.rates);
+  return out;
+}
 async function syncNow(manual){
   if(!SESSION){ if(manual) toast('سجّل دخول الأول'); return; }
   if(typeof navigator!=='undefined' && navigator.onLine===false){
@@ -2431,27 +2492,38 @@ async function syncNow(manual){
   const srv=p.row;
   const srvAt=srv&&srv.client_updated_at?Date.parse(srv.client_updated_at):0;
   const locAt=localStamp();
-  if(srv) needPullFirst=false;
-  const serverNewer = srv && srvAt>locAt+4000;
-  if(srv && (needPullFirst || (serverNewer && !DIRTY))){
+  const adoptServer=async(msg,toastMsg)=>{
     backupSnapshot('local',DB);
     DB=normalize(srv.data||{});
     DB.__meta={updatedAt:srvAt,device:DEVICE_ID};
-    saveLocalOnly(); DIRTY=false;
+    saveLocalOnly(); DIRTY=false; needPullFirst=false;
     render();
-    setSync('ok','اتحدثت من السيرفر · فيه نسخة احتياطية');
-    if(manual) toast('اتحدثت من السيرفر');
-  } else if(!srv || DIRTY || serverNewer){
-    if(srv) backupSnapshot('server',srv.data||{});
+    setSync('ok',msg);
+    if(manual&&toastMsg) toast(toastMsg);
+  };
+  if(!srv){
     const r=await cloudPush();
-    if(r.ok){
-      DIRTY=false;
-      setSync('ok',srv?'اترفع من الجهاز · فيه نسخة احتياطية':'اترفعت أول نسخة للسيرفر');
-      if(manual) toast('اترفعت بياناتك');
-    }
+    if(r.ok){ DIRTY=false; needPullFirst=false; setSync('ok','اترفعت أول نسخة للسيرفر'); if(manual) toast('اترفعت بياناتك'); }
     else if(r.offline){ setSync('offline','النت مش موجود — البيانات محفوظة على الجهاز'); }
     else if(r.auth){ setSync('error','الجلسة انتهت — سجّل دخول تاني'); if(manual) toast('سجّل دخول تاني'); }
     else { setSync('error','مش قادر أرفع للسيرفر'); if(manual) toast('فشل الرفع'); }
+    return;
+  }
+  if(needPullFirst){ await adoptServer('اتحدثت من السيرفر · فيه نسخة احتياطية','اتحدثت من السيرفر'); return; }
+  const srvData=srv.data||{};
+  const merged=normalize(mergeDB(DB,srvData));
+  if(!sameData(merged,srvData)){
+    backupSnapshot('server',srvData);
+    DB=merged;
+    DB.__meta={updatedAt:Math.max(locAt,srvAt)+1,device:DEVICE_ID};
+    saveLocalOnly();
+    const r=await cloudPush();
+    if(r.ok){ DIRTY=false; render(); setSync('ok','اتدمجت بيانات الأجهزة'); if(manual) toast('اتدمجت بيانات الجهازين'); }
+    else if(r.offline){ setSync('offline','النت مش موجود — البيانات محفوظة على الجهاز'); }
+    else if(r.auth){ setSync('error','الجلسة انتهت — سجّل دخول تاني'); if(manual) toast('سجّل دخول تاني'); }
+    else { setSync('error','مش قادر أرفع للسيرفر'); if(manual) toast('فشل الرفع'); }
+  } else if(srvAt>locAt+1000){
+    await adoptServer('اتحدثت من السيرفر · فيه نسخة احتياطية','اتحدثت من السيرفر');
   } else {
     DIRTY=false;
     setSync('ok','متزامن');
