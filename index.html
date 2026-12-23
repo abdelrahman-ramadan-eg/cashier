@@ -345,7 +345,7 @@ function defaults(){
       {id:'i53',name:'فراوله',price:50,cat:'c5'},
       {id:'i54',name:'برتقال',price:30,cat:'c5'},
       {id:'i55',name:'بطيخ',price:50,cat:'c5'},
-      {id:'i56',name:'كتالوب',price:30,cat:'c5'},
+      {id:'i56',name:'كانتلوب',price:30,cat:'c5'},
       {id:'i57',name:'جوافه',price:30,cat:'c5'},
       {id:'i58',name:'مانجا كيوي',price:55,cat:'c5'},
       {id:'i59',name:'مكس فروت',price:50,cat:'c5'},
@@ -547,6 +547,11 @@ function normalize(d){
     const c6=(db.cats||[]).find(c=>c&&c.id==='c6');
     if(c6 && (c6.name==='السموزي والزيادو'||c6.name==='السموزي والزيادي')) c6.name='السموزي والزبادي';
     db.v=11;
+  }
+  if((db.v||1)<12){
+    const can=(db.items||[]).find(x=>x&&x.id==='i56');
+    if(can && can.name==='كتالوب') can.name='كانتلوب';
+    db.v=12;
   }
   db.tableOrders=db.tableOrders.filter(o=>o&&(o.zone==='fam'||o.zone==='ind'));
   db.tableOrders.forEach(o=>{
